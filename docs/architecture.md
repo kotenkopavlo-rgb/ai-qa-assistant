@@ -9,14 +9,16 @@ All workflows must provide useful deterministic behavior. AI assistance is optio
 ## 2. Planned high-level flow
 
 ```text
-QA engineer provides input and selects a task
+QA engineer provides a requirement and selects a task
                     │
                     ▼
         Application entry point
-        validates and routes input
+        validates input and category
                     │
                     ▼
           Focused QA workflow
+        Test Case Generator receives
+        one required supported category
                     │
           ┌─────────┴──────────┐
           ▼                    ▼
@@ -28,6 +30,9 @@ QA engineer provides input and selects a task
                     ▼
        Structured result for review
        Findings / Assumptions / Suggestions
+       Requirement-based cases and
+       category-rule suggestions separate
+       Each scenario: source + qa_status
 ```
 
 The deterministic path is the default and works without network access or credentials. The optional AI branch may be added later. If the provider is disabled or unavailable, deterministic functionality remains available; provider failures should produce a clear, non-sensitive error and must not expose submitted content.
@@ -52,6 +57,10 @@ The top-level application entry point and shared modules will be added when impl
 - **Entry point:** Accepts user input, performs boundary validation, and selects the requested workflow.
 - **Feature modules:** Contain workflow-specific deterministic rules, templates, and output construction. Each workflow should be understandable and testable independently.
 - **Result structure:** Uses Findings, Assumptions, and Suggestions where applicable, with workflow-specific structured content.
+- **Scenario provenance and decision:** Every generated test case or additional scenario carries a `source` and `qa_status`. Allowed sources are `requirement_based`, `rule_based_suggestion`, and `ai_generated_suggestion`; the last is reserved for future AI functionality and is not emitted by the MVP. Allowed QA statuses are `approved`, `rejected`, and `needs_clarification`. New scenarios start at `needs_clarification` until a QA engineer records a decision in the current result/session. Source identifies origin; status records the QA decision. The status is not persisted to disk by default.
+- **Requirement integrity:** Only details directly supported by supplied requirements may be labeled `requirement_based`. Assumptions and suggestions must remain labeled as such and must never be presented as confirmed product requirements. Approval for testing does not change a suggestion's source or make it a product requirement.
+- **Test Case Generator category selection:** The QA engineer must select exactly one supported category: `purchase`, `payment`, `inventory`, `reward`, or `authentication`. Missing, unknown, or unsupported categories are rejected with a clear validation error; there is no implicit default or fallback category.
+- **Category-specific rule selection:** The Test Case Generator routes the selected category to that category's deterministic QA rule set. Only rules associated with the selected category are applied. Keep the requirement-derived case group separate from additional risk-based rule suggestions. Every additional suggestion is labeled `rule_based_suggestion` and starts with `qa_status: needs_clarification`. The MVP does not use an AI provider or emit `ai_generated_suggestion`.
 - **Optional AI provider interface:** Isolates provider-specific calls from workflow logic. It is disabled unless the user explicitly enables and configures it. Tests use a local fake or stub; tests and MVP behavior do not depend on credentials or network access.
 - **Tests:** Verify acceptance criteria and important input/output cases locally. The next major workflow is not started until the current MVP functionality is implemented and tested.
 - **Documentation:** Records product scope, design decisions, setup, data handling, and limitations.

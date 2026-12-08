@@ -23,25 +23,50 @@ The primary user is a QA engineer who works with requirements, bug reports, appl
 
 Every planned capability must have a useful deterministic mode. The Test Case Generator and Bug Report Analyzer are the MVP. The other three capabilities start only after both MVP workflows pass their completion gates.
 
-## 5. Planned capabilities and acceptance criteria
+## 5. Scenario provenance and QA decisions
+
+Every generated test case or additional scenario must include a `source` value and a `qa_status` value:
+
+- `requirement_based` — directly derived from the provided requirement. The output should identify the requirement detail or acceptance criterion that supports it when available.
+- `rule_based_suggestion` — proposed using deterministic QA heuristics and not stated directly in the requirement.
+- `ai_generated_suggestion` — proposed by an AI model. This is reserved for future functionality and is not implemented or used by the current MVP.
+
+The `qa_status` value must be one of:
+
+- `approved`
+- `rejected`
+- `needs_clarification`
+
+Generated scenarios start with `needs_clarification` until a QA engineer reviews and changes the status. The tool records the decision in the current result/session; it does not approve scenarios on behalf of the QA engineer. This status does not persist to disk by default. Source describes where a scenario came from, while status describes the QA engineer's decision about it.
+
+Assumptions, inferred details, and suggestions must never be represented as confirmed product requirements. Only content directly supported by the supplied requirement may be labeled `requirement_based`. Rule-based or future AI-generated scenarios remain suggestions even when they are useful or later approved for testing.
+
+## 6. Planned capabilities and acceptance criteria
 
 Acceptance criteria describe observable behavior. Tests should use representative local fixtures and verify output properties rather than require exact prose where wording can vary.
 
-### 5.1 Test Case Generator — MVP
+### 6.1 Test Case Generator — MVP
 
-**Input:** A requirement or feature description, optionally with acceptance criteria and constraints.
+**Input:** A requirement or feature description, a required functionality category, and optionally acceptance criteria and constraints. Supported category values are `purchase`, `payment`, `inventory`, `reward`, and `authentication`. The QA engineer selects exactly one supported category for a generation request.
 
-**Deterministic output:** One or more structured cases containing a title, preconditions, steps, and expected result, plus identified assumptions and suggestions where applicable.
+**Deterministic output:** Keep requirement-based test cases separate from additional category-driven risk-based suggestions. Requirement-based cases contain a title, preconditions, steps, expected result, `source: requirement_based`, and `qa_status`. Additional suggestions are generated only by the deterministic QA rules associated with the selected category; each has `source: rule_based_suggestion` and initially has `qa_status: needs_clarification`. Do not merge a suggestion into, or present it as part of, the source requirement-based case. Suggestions and assumptions are not confirmed product requirements.
 
 **Acceptance criteria:**
 
-1. Given a non-empty requirement with at least one acceptance criterion, the workflow returns at least one test case with a non-empty title, preconditions field, one or more steps, and a non-empty expected result.
-2. Given a requirement missing acceptance criteria or containing an ambiguity needed to define expected behavior, the result identifies that gap under Assumptions or Suggestions and does not present an invented criterion as a supplied fact.
-3. Given empty or whitespace-only input, the workflow returns a clear validation error without echoing sensitive input.
-4. The same input produces the same deterministic result when AI mode is disabled.
-5. The workflow passes its automated acceptance tests and works without network access or external API credentials.
+1. The workflow requires a non-empty requirement and exactly one selected supported category.
+2. Given a non-empty requirement with at least one acceptance criterion and a supported category, the workflow returns at least one requirement-based test case with a non-empty title, preconditions field, one or more steps, and a non-empty expected result. It labels that case `requirement_based` and identifies the supporting requirement detail or acceptance criterion when available.
+3. Requirement-based cases are presented in a distinct output group from additional rule-based suggestions; suggestions do not alter or get folded into the requirement-based cases.
+4. The selected category determines the deterministic QA rule set used for additional risk-based suggestions. Rules for unselected categories are not applied.
+5. Each additional suggestion has `source: rule_based_suggestion` and initially has `qa_status: needs_clarification`.
+6. An unsupported, unknown, or missing category is rejected with a clear validation error. The workflow does not silently select a default category or apply another category's rules.
+7. Given a requirement missing acceptance criteria or containing an ambiguity needed to define expected behavior, the result identifies that gap under Assumptions or Suggestions and does not present an invented criterion as a supplied fact.
+8. Given empty or whitespace-only requirement input, the workflow returns a clear validation error without echoing sensitive input.
+9. The same requirement and category produce the same deterministic result. The workflow works without network access or external API credentials.
+10. Every generated case or suggestion has an allowed `source` value and a `qa_status` value from the defined set. The MVP emits `requirement_based` and `rule_based_suggestion`; it does not emit `ai_generated_suggestion`.
+11. A rule-based suggestion or assumption is never labeled or described as a confirmed product requirement.
+12. The workflow passes its automated acceptance tests.
 
-### 5.2 Bug Report Analyzer — MVP
+### 6.2 Bug Report Analyzer — MVP
 
 **Input:** A report that may include a title, description, reproduction steps, expected and actual behavior, environment, and attachment descriptions as text.
 
@@ -55,8 +80,10 @@ Acceptance criteria describe observable behavior. Tests should use representativ
 4. Given empty or whitespace-only input, the workflow returns a clear validation error without echoing sensitive input.
 5. The same input produces the same deterministic result when AI mode is disabled.
 6. The workflow passes its automated acceptance tests and works without network access or external API credentials.
+7. Any test case or additional scenario generated during analysis includes a valid `source` and `qa_status`; the MVP does not emit `ai_generated_suggestion`.
+8. Generated suggestions and assumptions are not presented as confirmed product requirements.
 
-### 5.3 Application Log Analyzer — Later workflow
+### 6.3 Application Log Analyzer — Later workflow
 
 **Input:** A text excerpt or user-provided log content, with optional time range, environment, and incident context.
 
@@ -70,7 +97,7 @@ Acceptance criteria describe observable behavior. Tests should use representativ
 4. The result makes clear that conclusions apply only to the supplied excerpt.
 5. Empty or malformed input produces a clear error without exposing sensitive content.
 
-### 5.4 API Testing Support — Later workflow
+### 6.4 API Testing Support — Later workflow
 
 **Input:** User-provided endpoint details, request and response examples, schema, or observed behavior.
 
@@ -84,7 +111,7 @@ Acceptance criteria describe observable behavior. Tests should use representativ
 4. The workflow makes no network request to the described application endpoint.
 5. Empty or malformed input produces a clear error without exposing sensitive content.
 
-### 5.5 Regression Checklist Creator — Later workflow
+### 6.5 Regression Checklist Creator — Later workflow
 
 **Input:** A feature description, change summary, requirement, affected areas, and known risks.
 
@@ -97,7 +124,7 @@ Acceptance criteria describe observable behavior. Tests should use representativ
 3. Inferred areas are labeled as suggestions and are not presented as confirmed affected scope.
 4. Empty input produces a clear validation error without exposing sensitive content.
 
-## 6. Consistent result format
+## 7. Consistent result format
 
 Workflow results use these sections where applicable:
 
@@ -105,18 +132,22 @@ Workflow results use these sections where applicable:
 - **Assumptions:** Information the workflow had to infer or treat as unknown. Do not present assumptions as facts.
 - **Suggestions:** Follow-up questions, test ideas, or recommended next actions.
 
-A section may contain “None” or an empty list when there is nothing to report. Workflow-specific data, such as test cases or checklist items, should be structured and associated with these sections where appropriate. Validation errors should be clear and must not reproduce sensitive input.
+A section may contain “None” or an empty list when there is nothing to report. Workflow-specific data, such as test cases or checklist items, should be structured and associated with these sections where appropriate. Each generated test case or additional scenario also carries its `source` and `qa_status` fields. These fields do not replace Findings, Assumptions, and Suggestions: they record provenance and QA disposition for the individual scenario. Validation errors should be clear and must not reproduce sensitive input.
 
-## 7. Shared quality requirements
+For the Test Case Generator, present `requirement_based` cases and `rule_based_suggestion` items in separate groups, each carrying its source and QA status. The selected category should be included as request/result context so the applied deterministic rule set is clear.
+
+## 8. Shared quality requirements
 
 - Outputs are readable, consistently structured, and easy to copy into QA tools.
 - Source-supported findings, assumptions, and suggestions remain distinguishable.
 - Missing information that affects the result is identified.
+- Assumptions and suggestions are never represented as confirmed product requirements.
+- Every generated test case or additional scenario has an allowed source and QA decision status.
 - The assistant does not replace human review, product decisions, or exploratory testing.
 - Deterministic behavior is locally testable and does not require network access.
 - Errors are explained in plain language without exposing sensitive input.
 
-## 8. Privacy and security requirements
+## 9. Privacy and security requirements
 
 - Deterministic processing is local. Input may remain in memory during the current processing session.
 - Do not persist user input or results to disk by default.
@@ -129,8 +160,8 @@ A section may contain “None” or an empty list when there is nothing to repor
 - Keep API credentials in local environment configuration or another suitable secret store. Never commit credentials or include them in logs, errors, or generated results.
 - Before enabling a real provider, document its data handling, retention considerations, and the project’s transfer behavior.
 
-## 9. Initial scope and MVP completion gates
+## 10. Initial scope and MVP completion gates
 
-The project is a local Python learning project. The MVP consists of the Test Case Generator and Bug Report Analyzer. Each must satisfy all acceptance criteria in sections 5.1 and 5.2, and its automated tests must pass. Both workflows must work without network access or external API credentials. Do not start the next major workflow until the current MVP functionality is implemented and tested; in particular, do not begin later workflows until both MVP gates are met.
+The project is a local Python learning project. The MVP consists of the Test Case Generator and Bug Report Analyzer. Each must satisfy all acceptance criteria in sections 6.1 and 6.2, and its automated tests must pass. Both workflows must work without network access or external API credentials. Do not start the next major workflow until the current MVP functionality is implemented and tested; in particular, do not begin later workflows until both MVP gates are met.
 
 The initial scope excludes Jira integration, automatic test execution, browser or mobile device control, production log ingestion, and requests to application APIs. Optional AI-provider integration is a later milestone and is not required to pass the MVP gates.

@@ -21,15 +21,20 @@ This roadmap is incremental. Implement and test one workflow at a time. Do not s
 ## Milestone 2: Test Case Generator (MVP workflow 1)
 
 - Implement deterministic requirement-to-test-case behavior using simple rules or templates.
+- Require one category (`purchase`, `payment`, `inventory`, `reward`, or `authentication`) for each Test Case Generator request, and map each supported category to its deterministic QA rule set.
+- Keep requirement-based cases and additional category-driven risk-based suggestions in separate output groups. Verify every suggestion is labeled `rule_based_suggestion` with initial `needs_clarification` status.
+- Add validation tests proving that missing or unsupported categories fail clearly and do not trigger fallback rules.
 - Use the shared Findings, Assumptions, and Suggestions result convention where applicable.
-- Add representative fixtures and automated tests for every acceptance criterion in `product-requirements.md` section 5.1.
+- Add representative fixtures and automated tests for every acceptance criterion in `product-requirements.md` section 6.1.
+- Verify source attribution (`requirement_based` or `rule_based_suggestion`), initial `needs_clarification` status, valid QA status updates, category-specific rule selection, and that suggestions are never presented as confirmed requirements. Do not emit `ai_generated_suggestion` in the MVP.
 
 **Completion gate:** The Test Case Generator satisfies all of its acceptance criteria, its automated tests pass, and it works without network access or external API credentials. Do not begin Bug Report Analyzer implementation until this gate passes.
 
 ## Milestone 3: Bug Report Analyzer (MVP workflow 2)
 
 - Implement deterministic missing-field checks, follow-up questions, and evidence-aware review.
-- Add representative fixtures and automated tests for every acceptance criterion in `product-requirements.md` section 5.2.
+- Add representative fixtures and automated tests for every acceptance criterion in `product-requirements.md` section 6.2.
+- If analysis generates a test case or additional scenario, verify its source and QA status and ensure suggestions are not described as confirmed requirements.
 
 **Completion gate:** The Bug Report Analyzer satisfies all of its acceptance criteria, its automated tests pass, and it works without network access or external API credentials. The MVP is complete only when this gate and the Test Case Generator gate both pass. Do not begin another major workflow before both MVP gates pass.
 
